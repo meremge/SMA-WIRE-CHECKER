@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMA WIRE PULSE & TIMER CALC // IoT Doll Actuator Lab</title>
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --panel-bg: #111827;
+            --border-color: #1f2937;
+            --accent-cyan: #00f0ff;
+            --accent-orange: #ff7b00;
+            --accent-green: #00ff88;
+            --accent-yellow: #fde047;
+            --accent-pink: #ff0055;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            max-width: 100vw;
+            overflow-x: clip;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Meiryo, monospace;
+        }
+        body {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            width: 100%;
+            max-width: 1040px;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--accent-orange);
+            padding-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+            width: 100%;
+            min-width: 0;
+        }
+        h1 {
+            margin: 0;
+            font-size: 15px;
+            letter-spacing: 0.5px;
+            color: var(--accent-orange);
+            text-shadow: 0 0 8px rgba(255, 123, 0, 0.4);
+            overflow-wrap: anywhere;
+        }
+        .badge {
+            font-size: 11px;
+            background: rgba(255, 123, 0, 0.15);
+            color: var(--accent-orange);
+            padding: 3px 8px;
+            border-radius: 4px;
+            border: 1px solid var(--accent-orange);
+            white-space: nowrap;
+        }
+        /* リアルタイム検証タイマーパネル */
+        .timer-panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+            min-width: 0;
+        }
+        .timer-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .phase-indicator {
+            font-size: 18px;
+            font-weight: bold;
+            padding: 6px 12px;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+        }
+        .phase-idle { background: #1e293b; color: var(--text-muted); border: 1px solid #334155; }
+        .phase-on { background: rgba(255, 123, 0, 0.2); color: var(--accent-orange); border: 1px solid var(--accent-orange); box-shadow: 0 0 12px rgba(255, 123, 0, 0.3); }
+        .phase-cool { background: rgba(0, 240, 255, 0.15); color: var(--accent-cyan); border: 1px solid var(--accent-cyan); }
+        .phase-done { background: rgba(0, 255, 136, 0.15); color: var(--accent-green); border: 1px solid var(--accent-green); }
+
+        .timer-readout {
+            display: flex;
+            align-items: baseline;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .big-clock {
+            font-size: 28px;
+            font-weight: bold;
+            font-family: monospace;
+            color: var(--text-main);
+        }
+        .cycle-counter {
+            font-size: 13px;
+            color: var(--accent-cyan);
+        }
+        .track-bar {
+            width: 100%;
+            height: 20px;
+            background: #06090f;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+        .track-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--accent-orange);
+            transition: width 0.08s linear;
+        }
+        .timer-controls {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+        @media (max-width: 520px) {
+            .timer-controls { grid-template-columns: 1fr; }
+        }
+        /* 2カラムレイアウト */
+        .grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            width: 100%;
+            min-width: 0;
+        }
+        @media (max-width: 820px) {
+            .grid-2 { grid-template-columns: 1fr; }
+        }
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+            width: 100%;
+            min-width: 0;
+        }
+        .panel-title {
+            font-size: 12px;
+            color: var(--accent-cyan);
+            letter-spacing: 0.8px;
+            border-bottom: 1px solid #1e293b;
+            padding-bottom: 6px;
+        }
+        .control-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            min-width: 0;
+        }
+        @media (max-width: 480px) {
+            .control-row { grid-template-columns: 1fr; }
+        }
+        .label-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 12px;
+            color: var(--text-muted);
+            min-width: 0;
+        }
+        input[type="text"], input[type="number"], select, textarea {
+            background: var(--bg-dark);
+            border: 1px solid #334155;
+            color: var(--text-main);
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            outline: none;
+            width: 100%;
+            min-width: 0;
+            font-family: monospace;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: var(--accent-cyan);
+        }
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-orange);
+        }
+        .preset-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .chip {
+            background: #1e293b;
+            border: 1px solid #334155;
+            color: var(--text-main);
+            padding: 5px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .chip:hover {
+            border-color: var(--accent-orange);
+            color: var(--accent-orange);
+        }
+        .summary-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+        @media (max-width: 480px) {
+            .summary-grid { grid-template-columns: 1fr; }
+        }
+        .stat-card {
+            background: #06090f;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 9px 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+        .stat-label { font-size: 11px; color: var(--text-muted); }
+        .stat-val { font-size: 15px; font-weight: bold; color: var(--accent-cyan); font-family: monospace; }
+        .warn-box {
+            font-size: 11px;
+            padding: 8px 10px;
+            border-radius: 6px;
+            line-height: 1.5;
+        }
+        .warn-safe { background: rgba(0, 255, 136, 0.1); border: 1px solid var(--accent-green); color: var(--accent-green); }
+        .warn-caution { background: rgba(253, 224, 71, 0.12); border: 1px solid var(--accent-yellow); color: var(--accent-yellow); }
+        .warn-hot { background: rgba(255, 0, 85, 0.15); border: 1px solid var(--accent-pink); color: var(--accent-pink); }
+
+        .btn {
+            background: transparent;
+            border: 1px solid var(--accent-green);
+            color: var(--accent-green);
+            padding: 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: center;
+            width: 100%;
+        }
+        .btn:hover { background: var(--accent-green); color: var(--bg-dark); }
+        .btn-orange { border-color: var(--accent-orange); color: var(--accent-orange); }
+        .btn-orange:hover { background: var(--accent-orange); color: var(--bg-dark); }
+        .btn-cyan { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+        .btn-cyan:hover { background: var(--accent-cyan); color: var(--bg-dark); }
+        .btn-pink { border-color: var(--accent-pink); color: var(--accent-pink); }
+        .btn-pink:hover { background: var(--accent-pink); color: var(--bg-dark); }
+
+        textarea.memo-area {
+            height: 82px;
+            resize: vertical;
+            font-size: 12px;
+        }
+        .log-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+        .log-item {
+            background: #06090f;
+            border: 1px solid #1e293b;
+            border-radius: 6px;
+            padding: 9px 10px;
+            font-size: 11px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .log-item-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--accent-orange);
+            font-weight: bold;
+            gap: 6px;
+        }
+        .del-btn {
+            background: none;
+            border: 1px solid #334155;
+            color: var(--text-muted);
+            border-radius: 4px;
+            padding: 2px 6px;
+            font-size: 10px;
+            cursor: pointer;
+        }
+        .del-btn:hover { border-color: var(--accent-pink); color: var(--accent-pink); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>SMA WIRE PULSE & TIMER CALC // IoT Doll Joint Lab</h1>
+        <span class="badge">週末関節検証・通電シミュレーター</span>
+    </header>
+
+    <!-- リアルタイム視覚・音ガイドタイマー -->
+    <div class="timer-panel">
+        <div class="timer-top">
+            <span id="phase-badge" class="phase-indicator phase-idle">⏸ 待機中 (READY)</span>
+            <div class="timer-readout">
+                <span id="clock-display" class="big-clock">0.00 s</span>
+                <span id="cycle-display" class="cycle-counter">Cycle: 0 / 5</span>
+            </div>
+        </div>
+
+        <div class="track-bar">
+            <div id="timer-fill" class="track-fill"></div>
+        </div>
+
+        <div class="timer-controls">
+            <button class="btn btn-orange" onclick="startSequence()">▶ サイクル計測スタート</button>
+            <button class="btn btn-cyan" onclick="testSinglePulse()">⚡ 1回だけ単発テスト (ON→冷却)</button>
+            <button class="btn btn-pink" onclick="stopSequence()">⏹ 緊急停止 / リセット</button>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- 左：通電・休止・PWMデューティ計算 -->
+        <div class="panel">
+            <div class="panel-title">🔥 1. 通電パルス & PWMデューティパラメータ</div>
+
+            <div class="label-group">
+                <span>検証プリセット（ワンタップ読込）</span>
+                <div class="preset-chips">
+                    <button type="button" class="chip" onclick="applyPreset(0.8, 3.0, 5, 65, 3.3)">🧪 初回ソフトテスト (0.8s ON / 3.0s 冷却)</button>
+                    <button type="button" class="chip" onclick="applyPreset(1.5, 4.0, 5, 80, 5.0)">🦾 標準関節ストローク (1.5s ON / 4.0s 冷却)</button>
+                    <button type="button" class="chip" onclick="applyPreset(0.4, 1.8, 10, 100, 3.3)">⚡ クイックパルス応答 (0.4s ON / 1.8s 冷却)</button>
+                </div>
+            </div>
+
+            <div class="control-row">
+                <div class="label-group">
+                    <span>通電時間 ON (秒)</span>
+                    <input type="number" id="on-sec" value="1.2" min="0.1" max="30" step="0.1" oninput="recalc()">
+                </div>
+                <div class="label-group">
+                    <span>休止・冷却時間 OFF (秒)</span>
+                    <input type="number" id="off-sec" value="3.5" min="0.2" max="60" step="0.1" oninput="recalc()">
+                </div>
+            </div>
+
+            <div class="control-row">
+                <div class="label-group">
+                    <span>テストサイクル数 (回)</span>
+                    <input type="number" id="cycles" value="5" min="1" max="100" step="1" oninput="recalc()">
+                </div>
+                <div class="label-group">
+                    <span>供給電圧 (V) / Arduino基準</span>
+                    <input type="number" id="voltage" value="3.3" min="1.0" max="12.0" step="0.1" oninput="recalc()">
+                </div>
+            </div>
+
+            <div class="label-group">
+                <span>PWM デューティ比: <strong id="pwm-pct-label" style="color:var(--accent-orange);">75%</strong> (8bit PWM値: <strong id="pwm-255-label" style="color:var(--accent-cyan);">191 / 255</strong>)</span>
+                <input type="range" id="pwm-duty" min="10" max="100" value="75" oninput="recalc()">
+            </div>
+
+            <div class="summary-grid">
+                <div class="stat-card">
+                    <span class="stat-label">1サイクル周期 / 全体時間</span>
+                    <span id="total-time-val" class="stat-val">4.7s / 23.5s</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">時間通電率 (ON比率)</span>
+                    <span id="time-duty-val" class="stat-val">25.5%</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">実効平均電圧 (V_eff)</span>
+                    <span id="veff-val" class="stat-val">2.48 V</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">累積実通電時間</span>
+                    <span id="total-on-val" class="stat-val">6.0 s</span>
+                </div>
+            </div>
+
+            <div id="thermal-advice" class="warn-box warn-safe">
+                ✅ 冷却余白あり：1サイクルの冷却時間が通電時間の2.5倍以上確保されています。
+            </div>
+        </div>
+
+        <!-- 右：関節テストメモ & 検証ログ保存 -->
+        <div class="panel">
+            <div class="panel-title">📝 2. 関節ストローク実測メモ & ローカル保存</div>
+
+            <div class="control-row">
+                <div class="label-group">
+                    <span>対象関節・部位メモ</span>
+                    <input type="text" id="joint-name" value="首・右肩関節 (SMA 0.15mm)" placeholder="例: 右肘 / 首振り">
+                </div>
+                <div class="label-group">
+                    <span>実測角度 / 収縮ストローク</span>
+                    <input type="text" id="stroke-val" value="約 18° / 引きしろ 4mm" placeholder="例: 20度 / 5mm">
+                </div>
+            </div>
+
+            <div class="label-group">
+                <span>挙動・発熱・戻り具合のメモ</span>
+                <textarea id="note-text" class="memo-area" placeholder="例: 1.2秒で目標角度に到達。3.5秒冷却でほぼ元の位置まで自然復帰。モジュール発熱なし。"></textarea>
+            </div>
+
+            <div class="control-row">
+                <button class="btn btn-cyan" onclick="saveLog()">💾 この検証結果をログ保存</button>
+                <button class="btn" onclick="copyCurrentSummary()">📋 現在の設定＋メモをコピー</button>
+            </div>
+
+            <div class="panel-title" style="margin-top:4px;">📚 保存済み検証ログ (ブラウザ自動保存)</div>
+            <div id="log-list" class="log-list"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const STORAGE_KEY = 'sma_doll_joint_logs_v1';
+    let timerId = null;
+    let isRunning = false;
+    let audioCtx = null;
+
+    function beep(freq = 660, durationMs = 90) {
+        try {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.value = 0.08;
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            setTimeout(() => osc.stop(), durationMs);
+        } catch (e) {}
+    }
+
+    function applyPreset(onSec, offSec, cycles, pwm, volt) {
+        stopSequence();
+        document.getElementById('on-sec').value = onSec;
+        document.getElementById('off-sec').value = offSec;
+        document.getElementById('cycles').value = cycles;
+        document.getElementById('pwm-duty').value = pwm;
+        document.getElementById('voltage').value = volt;
+        recalc();
+    }
+
+    function getParams() {
+        const onSec = Math.max(0.1, parseFloat(document.getElementById('on-sec').value) || 1.0);
+        const offSec = Math.max(0.1, parseFloat(document.getElementById('off-sec').value) || 3.0);
+        const cycles = Math.max(1, parseInt(document.getElementById('cycles').value, 10) || 1);
+        const pwm = Math.min(100, Math.max(1, parseInt(document.getElementById('pwm-duty').value, 10) || 100));
+        const volt = Math.max(0.1, parseFloat(document.getElementById('voltage').value) || 3.3);
+        return { onSec, offSec, cycles, pwm, volt };
+    }
+
+    function recalc() {
+        const { onSec, offSec, cycles, pwm, volt } = getParams();
+        const pwm255 = Math.round((pwm / 100) * 255);
+        const period = onSec + offSec;
+        const totalSec = period * cycles;
+        const totalOnSec = onSec * cycles;
+        const timeDuty = (onSec / period) * 100;
+        const vEff = volt * (pwm / 100);
+
+        document.getElementById('pwm-pct-label').textContent = `${pwm}%`;
+        document.getElementById('pwm-255-label').textContent = `${pwm255} / 255`;
+        document.getElementById('total-time-val').textContent = `${period.toFixed(1)}s / ${totalSec.toFixed(1)}s`;
+        document.getElementById('time-duty-val').textContent = `${timeDuty.toFixed(1)}%`;
+        document.getElementById('veff-val').textContent = `${vEff.toFixed(2)} V`;
+        document.getElementById('total-on-val').textContent = `${totalOnSec.toFixed(1)} s`;
+
+        if (!isRunning) {
+            document.getElementById('cycle-display').textContent = `Cycle: 0 / ${cycles}`;
+        }
+
+        const adviceEl = document.getElementById('thermal-advice');
+        const coolRatio = offSec / onSec;
+        if (onSec >= 3.0 && pwm >= 85) {
+            adviceEl.className = 'warn-box warn-hot';
+            adviceEl.textContent = '🚨 高負荷注意：3秒以上の高デューティ連続通電はSMAワイヤーの過熱・疲労リスクが高まります。';
+        } else if (coolRatio < 2.0) {
+            adviceEl.className = 'warn-box warn-caution';
+            adviceEl.textContent = `⚠️ 冷却短め (冷却/通電 = ${coolRatio.toFixed(1)}倍)：連続サイクル時に熱が蓄積して戻りが遅くなる可能性があります。`;
+        } else {
+            adviceEl.className = 'warn-box warn-safe';
+            adviceEl.textContent = `✅ 冷却バランス良好 (冷却/通電 = ${coolRatio.toFixed(1)}倍)：熱リセットしながら反復動作を観察しやすい設定です。`;
+        }
+    }
+
+    function runCycles(targetCycles) {
+        stopSequence();
+        const { onSec, offSec } = getParams();
+        isRunning = true;
+        let currentCycle = 1;
+        let phase = 'ON'; // 'ON' | 'COOL'
+        let phaseStart = performance.now();
+
+        const badge = document.getElementById('phase-badge');
+        const clockEl = document.getElementById('clock-display');
+        const cycleEl = document.getElementById('cycle-display');
+        const fillEl = document.getElementById('timer-fill');
+
+        badge.className = 'phase-indicator phase-on';
+        badge.textContent = '🔥 通電中 (PULSE ON)';
+        fillEl.style.backgroundColor = 'var(--accent-orange)';
+        beep(880, 110);
+
+        timerId = setInterval(() => {
+            const now = performance.now();
+            const elapsed = (now - phaseStart) / 1000;
+            const duration = phase === 'ON' ? onSec : offSec;
+            const remain = Math.max(0, duration - elapsed);
+            const pct = Math.min(100, (elapsed / duration) * 100);
+
+            clockEl.textContent = `${remain.toFixed(2)} s`;
+            cycleEl.textContent = `Cycle: ${currentCycle} / ${targetCycles}`;
+            fillEl.style.width = `${pct}%`;
+
+            if (elapsed >= duration) {
+                if (phase === 'ON') {
+                    phase = 'COOL';
+                    phaseStart = now;
+                    badge.className = 'phase-indicator phase-cool';
+                    badge.textContent = '❄️ 冷却・復帰中 (COOLING)';
+                    fillEl.style.backgroundColor = 'var(--accent-cyan)';
+                    beep(520, 90);
+                } else {
+                    if (currentCycle >= targetCycles) {
+                        clearInterval(timerId);
+                        timerId = null;
+                        isRunning = false;
+                        badge.className = 'phase-indicator phase-done';
+                        badge.textContent = '✅ サイクル完了 (COMPLETE)';
+                        clockEl.textContent = '0.00 s';
+                        fillEl.style.width = '100%';
+                        fillEl.style.backgroundColor = 'var(--accent-green)';
+                        beep(1040, 160);
+                    } else {
+                        currentCycle++;
+                        phase = 'ON';
+                        phaseStart = now;
+                        badge.className = 'phase-indicator phase-on';
+                        badge.textContent = '🔥 通電中 (PULSE ON)';
+                        fillEl.style.backgroundColor = 'var(--accent-orange)';
+                        beep(880, 110);
+                    }
+                }
+            }
+        }, 40);
+    }
+
+    function startSequence() {
+        const { cycles } = getParams();
+        runCycles(cycles);
+    }
+
+    function testSinglePulse() {
+        runCycles(1);
+    }
+
+    function stopSequence() {
+        if (timerId) {
+            clearInterval(timerId);
+            timerId = null;
+        }
+        isRunning = false;
+        const { cycles } = getParams();
+        const badge = document.getElementById('phase-badge');
+        badge.className = 'phase-indicator phase-idle';
+        badge.textContent = '⏸ 待機中 (READY)';
+        document.getElementById('clock-display').textContent = '0.00 s';
+        document.getElementById('cycle-display').textContent = `Cycle: 0 / ${cycles}`;
+        document.getElementById('timer-fill').style.width = '0%';
+    }
+
+    function buildSummaryText() {
+        const { onSec, offSec, cycles, pwm, volt } = getParams();
+        const pwm255 = Math.round((pwm / 100) * 255);
+        const joint = document.getElementById('joint-name').value || '未指定関節';
+        const stroke = document.getElementById('stroke-val').value || '-';
+        const note = document.getElementById('note-text').value || '';
+        return `[SMA検証] ${joint} | ON:${onSec}s / OFF:${offSec}s × ${cycles}回 | PWM:${pwm}%(${pwm255}) @${volt}V | 可動:${stroke}${note ? ' | メモ:' + note : ''}`;
+    }
+
+    function copyCurrentSummary() {
+        const text = buildSummaryText();
+        navigator.clipboard.writeText(text).then(() => {
+            alert('検証パラメータとメモをコピーしました！');
+        });
+    }
+
+    function loadLogs() {
+        try {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveLog() {
+        const { onSec, offSec, cycles, pwm, volt } = getParams();
+        const pwm255 = Math.round((pwm / 100) * 255);
+        const entry = {
+            id: Date.now(),
+            time: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+            joint: document.getElementById('joint-name').value || '関節テスト',
+            spec: `ON ${onSec}s / OFF ${offSec}s ×${cycles}回 | PWM ${pwm}%(${pwm255}) @${volt}V`,
+            stroke: document.getElementById('stroke-val').value || '-',
+            note: document.getElementById('note-text').value || ''
+        };
+        const logs = loadLogs();
+        logs.unshift(entry);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(logs.slice(0, 30)));
+        renderLogs();
+    }
+
+    function deleteLog(id) {
+        const logs = loadLogs().filter(item => item.id !== id);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+        renderLogs();
+    }
+
+    function renderLogs() {
+        const container = document.getElementById('log-list');
+        const logs = loadLogs();
+        if (!logs.length) {
+            container.innerHTML = '<div style="font-size:11px; color:var(--text-muted);">まだログはありません。週末の実機テスト結果を保存できます。</div>';
+            return;
+        }
+        container.innerHTML = '';
+        logs.forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'log-item';
+            div.innerHTML = `
+                <div class="log-item-head">
+                    <span>[${item.time}] ${escapeHtml(item.joint)}</span>
+                    <button class="del-btn" onclick="deleteLog(${item.id})">削除</button>
+                </div>
+                <div style="color:var(--accent-cyan);">${escapeHtml(item.spec)}</div>
+                <div>可動実測: <strong>${escapeHtml(item.stroke)}</strong></div>
+                ${item.note ? `<div style="color:var(--text-muted);">${escapeHtml(item.note)}</div>` : ''}
+            `;
+            container.appendChild(div);
+        });
+    }
+
+    function escapeHtml(str) {
+        return String(str).replace(/[&<>"']/g, s => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        recalc();
+        renderLogs();
+    });
+</script>
+
+</body>
+</html>
